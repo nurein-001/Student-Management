@@ -230,6 +230,15 @@ def admin_required(view_func):
     )(view_func)
 
 
+def school_admin_required(view_func):
+    return user_passes_test(
+        lambda user: (
+            user.is_authenticated
+            and hasattr(user, 'school_admin')
+            and user.school_admin.is_active
+        ),
+        login_url='school_admin_login'
+    )(view_func)
 
 
 
@@ -624,23 +633,31 @@ def student_login(request, slug):
 
 
 
-@admin_required
-@user_passes_test(is_admin)
+@school_admin_password_required
+@school_admin_required
 def new_student(request):
+    school_admin = request.user.school_admin
+    school = school_admin.school
+
     if request.method == 'POST':
         student_ID = request.POST.get('student_ID')
         class_id = request.POST.get('student_class')
 
-        if Student.objects.filter(student_id=student_ID).exists():
+        if Student.objects.filter(
+            school=school,
+            student_id=student_ID
+        ).exists():
             messages.error(request, 'Student ID already exists!')
             return redirect('new_student')
 
         school_class = get_object_or_404(
             SchoolClass,
-            id=class_id
+            id=class_id,
+            school=school
         )
 
         Student.objects.create(
+            school=school,
             student_id=student_ID,
             firstName=request.POST.get('student_firstName'),
             surname=request.POST.get('student_surname'),
@@ -654,10 +671,14 @@ def new_student(request):
             request,
             'You have successfully added the student!'
         )
-        return redirect('admin_dashboard')
+        return redirect('school_admin_dashboard')
 
-    return render(request, 'new_student.html')
+    classes = SchoolClass.objects.filter(school=school)
 
+    return render(request, 'new_student.html', {
+        'school': school,
+        'classes': classes,
+    })
 
 
 
