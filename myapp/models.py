@@ -784,15 +784,20 @@ class Teacher(models.Model):
 class Student(models.Model):
     student_id = models.CharField(max_length=200)
     school = models.ForeignKey(SchoolInfo, on_delete=models.CASCADE, related_name="students")
-    firstName = models.CharField(max_length=200)
-    surname = models.CharField(max_length=200)
-    middleName = models.CharField(max_length=200)
-    email = models.EmailField(max_length=100)
+    firstName = models.CharField(max_length=200, blank=False)
+    surname = models.CharField(max_length=200, blank=False)
+    middleName = models.CharField(max_length=200, blank=True)
+    email = models.EmailField(max_length=100, blank=False)
     gender = models.CharField(max_length=10)
+    dateOfBirth = models.DateField(blank=False, default="2000-01-01")
+    nationality = models.CharField(max_length=100, blank=False, default="unknown")
+    stateOfOrigin = models.CharField(max_length=100, blank=False, default="unknown")
+    lga = models.CharField(max_length=100, blank=False, default="unknown")
+    residentialAddress = models.CharField(blank=False, default="unknown")
+    passport = models.ImageField(upload_to='students/passports/', blank=True)
     attendance = models.BooleanField(default=True)
     assigned_class = models.ForeignKey(
-        SchoolClass, on_delete=models.PROTECT, null=True, blank=True, related_name="students"
-    )
+    SchoolClass, on_delete=models.PROTECT, null=True, blank=True, related_name="students")
     registrationDate = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -816,6 +821,172 @@ class Student(models.Model):
 
     def __str__(self):
         return f"{self.firstName} {self.surname} ({self.student_id})"
+    
+
+
+
+class StudentGuardian(models.Model):
+    RELATIONSHIP_CHOICES = [
+        ('father', 'Father'),
+        ('mother', 'Mother'),
+        ('uncle', 'Uncle'),
+        ('aunt', 'Aunt'),
+        ('grandfather', 'Grandfather'),
+        ('grandmother', 'Grandmother'),
+        ('sibling', 'Sibling'),
+        ('guardian', 'Legal Guardian'),
+        ('other', 'Other'),
+    ]
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='guardians'
+    )
+
+    full_name = models.CharField(max_length=200)
+    relationship = models.CharField(
+        max_length=30,
+        choices=RELATIONSHIP_CHOICES
+    )
+    phone_number = models.CharField(max_length=20)
+    email = models.EmailField(blank=True)
+    residential_address = models.TextField(blank=True)
+    occupation = models.CharField(max_length=150, blank=True)
+
+    is_primary_contact = models.BooleanField(default=False)
+    is_emergency_contact = models.BooleanField(default=False)
+    can_pick_up = models.BooleanField(default=False)
+
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student'],
+                condition=models.Q(is_primary_contact=True),
+                name='one_primary_guardian_per_student'
+            )
+        ]
+
+    def clean(self):
+        if self.is_primary_contact and self.student_id:
+            exists = StudentGuardian.objects.filter(
+                student_id=self.student_id,
+                is_primary_contact=True
+            ).exclude(pk=self.pk).exists()
+
+            if exists:
+                raise ValidationError(
+                    "This student already has a primary guardian."
+                )
+
+    def __str__(self):
+        return f"{self.full_name} - {self.student}"
+
+    
+
+
+class StudentAcademicHistory(models.Model):
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='academic_history'
+    )
+
+    previous_school_name = models.CharField(max_length=200)
+    previous_school_address = models.TextField(blank=True)
+    last_class_attended = models.CharField(max_length=100)
+    year_attended = models.CharField(max_length=20, blank=True)
+    reason_for_leaving = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.previous_school_name} - {self.student}"
+
+
+
+
+
+class StudentMedicalInfo(models.Model):
+    student = models.OneToOneField(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='medical_info'
+    )
+
+    medical_conditions = models.TextField(blank=True)
+    allergies = models.TextField(blank=True)
+    medication_information = models.TextField(blank=True)
+    special_learning_needs = models.TextField(blank=True)
+
+    emergency_medical_consent = models.BooleanField(default=False)
+    additional_notes = models.TextField(blank=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Medical information - {self.student}"
+
+
+
+
+
+class StudentDocument(models.Model):
+    DOCUMENT_TYPES = [
+        ('birth_certificate', 'Birth Certificate'),
+        ('age_declaration', 'Age Declaration'),
+        ('passport', 'Passport Photograph'),
+        ('school_report', 'Previous School Report'),
+        ('transfer_certificate', 'Transfer Certificate'),
+        ('testimonial', 'Testimonial'),
+        ('immunisation_record', 'Immunisation Record'),
+        ('other', 'Other Document'),
+    ]
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='documents'
+    )
+
+    document_type = models.CharField(
+        max_length=50,
+        choices=DOCUMENT_TYPES
+    )
+
+    document_file = models.FileField(
+        upload_to='students/documents/'
+    )
+
+    description = models.TextField(blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.get_document_type_display()} - {self.student}"
+
+
+
+
+
+class StudentAuthorizedPickup(models.Model):
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name='authorized_pickups'
+    )
+
+    full_name = models.CharField(max_length=200)
+    relationship = models.CharField(max_length=100)
+    phone_number = models.CharField(max_length=20)
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.full_name} - {self.student}"
+
 
 
 class StudentLogin(models.Model):

@@ -666,6 +666,8 @@ def new_student(request):
             assigned_class=school_class,
             gender=request.POST.get('student_gender')
         )
+        Student.full_clean()
+        Student.save()
 
         messages.success(
             request,
@@ -2146,6 +2148,199 @@ def change_school_admin_password(request):
 
     return render(request, 'change_school_admin_password.html')
 
+
+
+
+def forgot_password(request):
+    if request.method == 'POST':
+        email = request.POST.get('email', '').strip().lower()
+
+        # Find an active School Admin account
+        school_admin = SchoolAdmin.objects.select_related(
+            'user', 'school'
+        ).filter(
+            user__email__iexact=email,
+            user__is_active=True,
+            is_active=True
+        ).first()
+
+        # Use the same response whether or not the account exists
+        generic_message = (
+            'If an active account exists with that email, '
+            'a verification code will be sent.'
+        )
+
+        if school_admin:
+            otp = str(secrets.randbelow(900000) + 100000)
+
+            data = {
+                'sender': {
+                    'name': school_admin.school.school_name,
+                    'email': settings.DEFAULT_FROM_EMAIL
+                },
+                'to': [
+                    {'email': email}
+                ],
+                'subject': 'School Admin Password Reset',
+                'textContent': (
+                    f'Your password reset verification code is {otp}. '
+                    'This code expires in 5 minutes. '
+                    'If you did not request this, ignore this email.'
+                )
+            }
+
+            headers = {
+                'api-key': settings.BREVO_API_KEY,
+                'Content-Type': 'application/json',
+                'accept': 'application/json'
+            }
+
+            try:
+                response = requests.post(
+                    'https://api.brevo.com/v3/smtp/email',
+                    headers=headers,
+                    json=data,
+                    timeout=20
+                )
+
+                response.raise_for_status()
+
+                # Store the hashed OTP and account details in the session
+                request.session['password_reset_user_id'] = school_admin.user_id
+                request.session['password_reset_otp'] = make_password(otp)
+                request.session['password_reset_expiry'] = (
+                    timezone.now() + timedelta(minutes=5)
+                ).timestamp()
+                request.session['password_reset_attempts'] = 0
+
+            except requests.RequestException:
+                messages.error(
+                    request,
+                    'We could not send the verification email. Please try again.'
+                )
+                return redirect('forgot_password')
+
+        messages.info(request, generic_message)
+        return redirect('verify_password_otp')
+
+    return render(request, 'forgot_password.html')
+
+
+
+
+def verify_password_otp(request):
+    if request.method == 'POST':
+        entered_otp = request.POST.get('otp', '').strip()
+
+        stored_otp = request.session.get('password_reset_otp')
+        expiry = request.session.get('password_reset_expiry')
+        user_id = request.session.get('password_reset_user_id')
+
+        if not stored_otp or not expiry or not user_id:
+            messages.error(request, 'Please request a new verification code.')
+            return redirect('forgot_password')
+
+        if timezone.now().timestamp() > expiry:
+            messages.error(request, 'Your verification code has expired.')
+            return redirect('forgot_password')
+
+        attempts = request.session.get('password_reset_attempts', 0)
+
+        if attempts >= 5:
+            messages.error(
+                request,
+                'Too many incorrect attempts. Request a new code.'
+            )
+            return redirect('forgot_password')
+
+        if not check_password(entered_otp, stored_otp):
+            request.session['password_reset_attempts'] = attempts + 1
+
+            messages.error(request, 'Incorrect verification code.')
+            return redirect('verify_password_otp')
+
+        # OTP is correct
+        request.session['password_reset_verified_user_id'] = user_id
+        request.session['password_reset_verified_expiry'] = (
+            timezone.now() + timedelta(minutes=10)
+        ).timestamp()
+
+        # Remove OTP after successful verification
+        for key in (
+            'password_reset_otp',
+            'password_reset_expiry',
+            'password_reset_attempts'
+        ):
+            request.session.pop(key, None)
+
+        return redirect('reset_password')
+
+    return render(request, 'verify_password_otp.html')
+
+
+
+
+def reset_password(request):
+    user_id = request.session.get('password_reset_verified_user_id')
+    expiry = request.session.get('password_reset_verified_expiry')
+
+    if not user_id or not expiry:
+        messages.error(request, 'Please verify your email first.')
+        return redirect('forgot_password')
+
+    if timezone.now().timestamp() > expiry:
+        messages.error(request, 'Your password reset session has expired.')
+        return redirect('forgot_password')
+
+    try:
+        school_admin = SchoolAdmin.objects.select_related('user').get(
+            user_id=user_id,
+            is_active=True,
+            user__is_active=True
+        )
+    except SchoolAdmin.DoesNotExist:
+        messages.error(request, 'This administrator account is unavailable.')
+        return redirect('forgot_password')
+
+    user = school_admin.user
+
+    if request.method == 'POST':
+        password = request.POST.get('password')
+        confirm_password = request.POST.get('confirm_password')
+
+        if not password or password != confirm_password:
+            messages.error(request, 'Your passwords do not match.')
+            return redirect('reset_password')
+
+        try:
+            validate_password(password, user=user)
+        except ValidationError as error:
+            for message in error.messages:
+                messages.error(request, message)
+            return redirect('reset_password')
+
+        user.set_password(password)
+        user.save(update_fields=['password'])
+
+       
+        for key in (
+            'password_reset_user_id',
+            'password_reset_verified_user_id',
+            'password_reset_verified_expiry'
+        ):
+            request.session.pop(key, None)
+
+        messages.success(
+            request,
+            'Your password has been reset successfully. Please log in.'
+        )
+
+        return redirect('school_admin_login', slug=school_admin.school.slug)
+    print("Admin:", school_admin)
+    print("School:", school_admin.school)
+    print("Slug:", school_admin.school.slug)
+
+    return render(request, 'reset_password.html', {'school_admin':school_admin})
 
 
 

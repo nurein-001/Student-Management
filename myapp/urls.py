@@ -189,4 +189,12 @@ urlpatterns = [
     path('student/attendance/', views.student_view_attendance, name='student_view_attendance'),
     path('student/timetable/', views.student_view_timetable, name='student_view_timetable'),
 
+
+
+    # SCHOL SDMIN FORGOT PASSWORD 
+    path('school-admin/forgot-password/',views.forgot_password, name='forgot_password'),
+
+    path('school-admin/verify-otp/',views.verify_password_otp, name='verify_password_otp'),
+
+    path('school-admin/reset-password/', views.reset_password, name='reset_password'),
 ]
