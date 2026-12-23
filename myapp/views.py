@@ -58,6 +58,15 @@ from .models import (
     SchoolAdmin,
     ContactMessage
 )
+from .forms import (
+    StudentPersonalForm,
+    GuardianFormSet,
+    AcademicHistoryFormSet,
+    MedicalInfoFormSet,
+    DocumentFormSet,
+    AuthorizedPickupFormSet,
+)
+
 
 from django.utils.dateparse import parse_date
 from .serializers import StudentSerializer# Create your views here.
@@ -631,56 +640,156 @@ def student_login(request, slug):
 
 
 
-
-
 @school_admin_password_required
 @school_admin_required
 def new_student(request):
     school_admin = request.user.school_admin
     school = school_admin.school
 
+    student_instance = Student(school=school)
+
     if request.method == 'POST':
-        student_ID = request.POST.get('student_ID')
-        class_id = request.POST.get('student_class')
 
-        if Student.objects.filter(
-            school=school,
-            student_id=student_ID
-        ).exists():
-            messages.error(request, 'Student ID already exists!')
-            return redirect('new_student')
-
-        school_class = get_object_or_404(
-            SchoolClass,
-            id=class_id,
+        personal_form = StudentPersonalForm(
+            request.POST,
+            request.FILES,
+            instance=student_instance,
             school=school
         )
 
-        Student.objects.create(
-            school=school,
-            student_id=student_ID,
-            firstName=request.POST.get('student_firstName'),
-            surname=request.POST.get('student_surname'),
-            middleName=request.POST.get('student_middleName'),
-            email=request.POST.get('student_email'),
-            assigned_class=school_class,
-            gender=request.POST.get('student_gender')
+        guardian_formset = GuardianFormSet(
+            request.POST,
+            request.FILES,
+            instance=student_instance
         )
-        Student.full_clean()
-        Student.save()
 
-        messages.success(
-            request,
-            'You have successfully added the student!'
+        academic_formset = AcademicHistoryFormSet(
+            request.POST,
+            request.FILES,
+            instance=student_instance
         )
-        return redirect('school_admin_dashboard')
 
-    classes = SchoolClass.objects.filter(school=school)
+        medical_formset = MedicalInfoFormSet(
+            request.POST,
+            request.FILES,
+            instance=student_instance
+        )
 
-    return render(request, 'new_student.html', {
+        document_formset = DocumentFormSet(
+            request.POST,
+            request.FILES,
+            instance=student_instance
+        )
+
+        pickup_formset = AuthorizedPickupFormSet(
+            request.POST,
+            request.FILES,
+            instance=student_instance
+        )
+
+        personal_valid = personal_form.is_valid()
+        guardian_valid = guardian_formset.is_valid()
+        academic_valid = academic_formset.is_valid()
+        medical_valid = medical_formset.is_valid()
+        document_valid = document_formset.is_valid()
+        pickup_valid = pickup_formset.is_valid()
+
+        if all([
+            personal_valid,
+            guardian_valid,
+            academic_valid,
+            medical_valid,
+            document_valid,
+            pickup_valid,
+        ]):
+
+            try:
+                with transaction.atomic():
+
+                    student = personal_form.save(commit=False)
+
+                    student.school = school
+
+                    student.student_id = Student.generate_student_id(school)
+
+                    student.full_clean()
+                    student.save()
+
+                    guardian_formset.instance = student
+                    guardian_formset.save()
+
+                    academic_formset.instance = student
+                    academic_formset.save()
+
+                    medical_formset.instance = student
+                    medical_formset.save()
+
+                    document_formset.instance = student
+                    document_formset.save()
+
+                    pickup_formset.instance = student
+                    pickup_formset.save()
+
+                messages.success(
+                    request,
+                    f'Student registered successfully! '
+                    f'Student ID: {student.student_id}'
+                )
+
+                return redirect('school_admin_dashboard')
+
+            except IntegrityError as e:
+                import traceback
+
+                print("\n========== REGISTRATION DATABASE ERROR ==========")
+                print(repr(e))
+                traceback.print_exc()
+                print("=================================================\n")
+
+                messages.error(
+                    request,
+                    'A database error occurred. Check the terminal.'
+                    )
+
+            except IntegrityError as e:
+                print("INTEGRITY ERROR:", repr(e))
+
+                messages.error(
+                    request,
+                    'A database integrity error occurred. Check the terminal.'
+                )
+
+        else:
+            messages.error(
+                request,
+                'Some information is missing or invalid. '
+                'Please check all sections.'
+            )
+
+    else:
+
+        personal_form = StudentPersonalForm(
+            instance=student_instance,
+            school=school
+        )
+
+        guardian_formset = GuardianFormSet(instance=student_instance)
+        academic_formset = AcademicHistoryFormSet(instance=student_instance)
+        medical_formset = MedicalInfoFormSet(instance=student_instance)
+        document_formset = DocumentFormSet(instance=student_instance)
+        pickup_formset = AuthorizedPickupFormSet(instance=student_instance)
+
+    context = {
         'school': school,
-        'classes': classes,
-    })
+        'personal_form': personal_form,
+        'guardian_formset': guardian_formset,
+        'academic_formset': academic_formset,
+        'medical_formset': medical_formset,
+        'document_formset': document_formset,
+        'pickup_formset': pickup_formset,
+    }
+
+    return render(request, 'new_student.html', context)
 
 
 

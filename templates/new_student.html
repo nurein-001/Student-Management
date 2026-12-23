@@ -1,110 +1,670 @@
 {% load static %}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add New Student</title>
-    <link rel="stylesheet" href="{% static 'add_new_student.css' %}">
+
+    <title>Register New Student | EduManage</title>
+
+    <link rel="stylesheet" href="{% static 'new_student.css' %}">
 </head>
+
 <body>
 
-    <div class="form-container">
-        <h1>ADD NEW STUDENT</h1>
-        <p class="subtitle">Enter the student's information below.</p>
+<div class="page-container">
 
-        {% for message in messages %}
-            <div class="message">{{ message }}</div>
-        {% endfor %}
+    <!-- PAGE HEADER -->
+    <header class="page-header">
+        <div>
+            <span class="eyebrow">STUDENT MANAGEMENT</span>
+            <h1>Register New Student</h1>
+            <p>Add a new student to {{ school.school_name }}.</p>
+        </div>
 
-        <form action="{% url 'new_student' %}" method="POST">
-            {% csrf_token %}
-
-            <div class="form-group">
-                <label for="student_ID">Student ID</label>
-                <input
-                    type="text"
-                    id="student_ID"
-                    name="student_ID"
-                    placeholder="Enter Student ID"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_firstName">First Name</label>
-                <input
-                    type="text"
-                    id="student_firstName"
-                    name="student_firstName"
-                    placeholder="Enter Student First Name"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_surname">Surname</label>
-                <input
-                    type="text"
-                    id="student_surname"
-                    name="student_surname"
-                    placeholder="Enter Student Surname"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_middleName">Middle Name</label>
-                <input
-                    type="text"
-                    id="student_middleName"
-                    name="student_middleName"
-                    placeholder="Enter Student Middle Name"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_email">Email Address</label>
-                <input
-                    type="email"
-                    id="student_email"
-                    name="student_email"
-                    placeholder="Enter Student Email"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_class">Class</label>
-                <input
-                    type="text"
-                    id="student_class"
-                    name="student_class"
-                    placeholder="Enter Student's Current Class"
-                    required
-                >
-            </div>
-
-            <div class="form-group">
-                <label for="student_gender">Gender</label>
-                <input
-                    type="text"
-                    id="student_gender"
-                    name="student_gender"
-                    placeholder="Enter Student's Gender"
-                    required
-                >
-            </div>
-
-            <button type="submit">Add Student</button>
-        </form>
-
-        <a href="{% url 'admin_dashboard' %}" class="back-link">
-            Back to Dashboard
+        <a href="{% url 'school_admin_dashboard' %}" class="back-link">
+            &larr; Back to Dashboard
         </a>
-    </div>
+    </header>
+
+
+    <!-- DJANGO MESSAGES -->
+    {% if messages %}
+        <div class="messages-container">
+            {% for message in messages %}
+                <div class="message {{ message.tags }}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+
+    <!-- REGISTRATION FORM -->
+    <form method="POST"
+          enctype="multipart/form-data"
+          class="student-form">
+
+        {% csrf_token %}
+
+
+        <!-- SECTION 1: PERSONAL INFORMATION -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">01</span>
+
+                <div>
+                    <h2>Personal Information</h2>
+                    <p>Enter the student's personal and identity details.</p>
+                </div>
+            </div>
+
+            {% if personal_form.non_field_errors %}
+                <div class="error-box">
+                    {{ personal_form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="form-grid">
+
+                {% for field in personal_form %}
+                    <div class="form-group {% if field.name == 'residentialAddress' %}full-width{% endif %}">
+
+                        <label for="{{ field.id_for_label }}">
+                            {{ field.label }}
+
+                            {% if field.field.required %}
+                                <span class="required">*</span>
+                            {% endif %}
+                        </label>
+
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <small>{{ field.help_text }}</small>
+                        {% endif %}
+
+                        {% for error in field.errors %}
+                            <span class="field-error">{{ error }}</span>
+                        {% endfor %}
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+
+        <!-- SECTION 2: GUARDIAN INFORMATION -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">02</span>
+
+                <div>
+                    <h2>Parent / Guardian Information</h2>
+                    <p>Add the student's parent or guardian details.</p>
+                </div>
+            </div>
+
+            {{ guardian_formset.management_form }}
+
+            {% if guardian_formset.non_form_errors %}
+                <div class="error-box">
+                    {{ guardian_formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            <div class="formset-container"
+                 data-formset="guardian">
+
+                {% for form in guardian_formset %}
+                    <div class="formset-row">
+
+                        {% for hidden in form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+                        <div class="form-grid">
+
+                            {% for field in form.visible_fields %}
+                                {% if field.name != 'DELETE' %}
+                                    <div class="form-group">
+
+                                        <label for="{{ field.id_for_label }}">
+                                            {{ field.label }}
+                                            {% if field.field.required %}
+                                                <span class="required">*</span>
+                                            {% endif %}
+                                        </label>
+
+                                        {{ field }}
+
+                                        {% for error in field.errors %}
+                                            <span class="field-error">{{ error }}</span>
+                                        {% endfor %}
+
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+
+                        </div>
+
+                        {% if guardian_formset.can_delete %}
+                            <div class="delete-control">
+                                <label>
+                                    {{ form.DELETE }}
+                                    Remove this guardian
+                                </label>
+                            </div>
+                        {% endif %}
+
+                        {% for error in form.non_field_errors %}
+                            <span class="field-error">{{ error }}</span>
+                        {% endfor %}
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+            <template id="guardian-empty-form">
+                <div class="formset-row">
+
+                    {% for hidden in guardian_formset.empty_form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+
+                    <div class="form-grid">
+                        {% for field in guardian_formset.empty_form.visible_fields %}
+                            {% if field.name != 'DELETE' %}
+                                <div class="form-group">
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                        {% if field.field.required %}
+                                            <span class="required">*</span>
+                                        {% endif %}
+                                    </label>
+                                    {{ field }}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% if guardian_formset.can_delete %}
+                        <div class="delete-control">
+                            <label>
+                                {{ guardian_formset.empty_form.DELETE }}
+                                Remove this guardian
+                            </label>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </template>
+
+            <button type="button"
+                    class="add-button"
+                    data-add-formset="guardian">
+                + Add Another Guardian
+            </button>
+
+        </section>
+
+
+        <!-- SECTION 3: ACADEMIC BACKGROUND -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">03</span>
+
+                <div>
+                    <h2>Academic Background</h2>
+                    <p>Provide information about the student's previous school.</p>
+                </div>
+            </div>
+
+            {{ academic_formset.management_form }}
+
+            {% if academic_formset.non_form_errors %}
+                <div class="error-box">
+                    {{ academic_formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            <div class="formset-container"
+                 data-formset="academic">
+
+                {% for form in academic_formset %}
+                    <div class="formset-row">
+
+                        {% for hidden in form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+                        <div class="form-grid">
+                            {% for field in form.visible_fields %}
+                                {% if field.name != 'DELETE' %}
+                                    <div class="form-group">
+                                        <label for="{{ field.id_for_label }}">
+                                            {{ field.label }}
+                                        </label>
+
+                                        {{ field }}
+
+                                        {% for error in field.errors %}
+                                            <span class="field-error">{{ error }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                        {% if academic_formset.can_delete %}
+                            <div class="delete-control">
+                                <label>
+                                    {{ form.DELETE }}
+                                    Remove this record
+                                </label>
+                            </div>
+                        {% endif %}
+
+                        {% for error in form.non_field_errors %}
+                            <span class="field-error">{{ error }}</span>
+                        {% endfor %}
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+            <template id="academic-empty-form">
+                <div class="formset-row">
+
+                    {% for hidden in academic_formset.empty_form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+
+                    <div class="form-grid">
+                        {% for field in academic_formset.empty_form.visible_fields %}
+                            {% if field.name != 'DELETE' %}
+                                <div class="form-group">
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                    </label>
+                                    {{ field }}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% if academic_formset.can_delete %}
+                        <div class="delete-control">
+                            <label>
+                                {{ academic_formset.empty_form.DELETE }}
+                                Remove this record
+                            </label>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </template>
+
+            <button type="button"
+                    class="add-button"
+                    data-add-formset="academic">
+                + Add Another Academic Record
+            </button>
+
+        </section>
+
+
+        <!-- SECTION 4: MEDICAL INFORMATION -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">04</span>
+
+                <div>
+                    <h2>Medical & Learning Information</h2>
+                    <p>Provide relevant medical and learning information.</p>
+                </div>
+            </div>
+
+            {{ medical_formset.management_form }}
+
+            {% if medical_formset.non_form_errors %}
+                <div class="error-box">
+                    {{ medical_formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            {% for form in medical_formset %}
+                <div class="formset-row">
+
+                    {% for hidden in form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+
+                    <div class="form-grid">
+                        {% for field in form.visible_fields %}
+                            <div class="form-group {% if field.field.widget.input_type == 'checkbox' %}checkbox-group{% endif %}">
+
+                                <label for="{{ field.id_for_label }}">
+                                    {{ field.label }}
+                                </label>
+
+                                {{ field }}
+
+                                {% for error in field.errors %}
+                                    <span class="field-error">{{ error }}</span>
+                                {% endfor %}
+
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    {% for error in form.non_field_errors %}
+                        <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+
+                </div>
+            {% endfor %}
+
+        </section>
+
+
+        <!-- SECTION 5: DOCUMENTS -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">05</span>
+
+                <div>
+                    <h2>Student Documents</h2>
+                    <p>Upload the student's relevant admission documents.</p>
+                </div>
+            </div>
+
+            {{ document_formset.management_form }}
+
+            {% if document_formset.non_form_errors %}
+                <div class="error-box">
+                    {{ document_formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            <div class="formset-container"
+                 data-formset="document">
+
+                {% for form in document_formset %}
+                    <div class="formset-row">
+
+                        {% for hidden in form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+                        <div class="form-grid">
+                            {% for field in form.visible_fields %}
+                                {% if field.name != 'DELETE' %}
+                                    <div class="form-group">
+                                        <label for="{{ field.id_for_label }}">
+                                            {{ field.label }}
+                                        </label>
+
+                                        {{ field }}
+
+                                        {% for error in field.errors %}
+                                            <span class="field-error">{{ error }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                        {% if document_formset.can_delete %}
+                            <div class="delete-control">
+                                <label>
+                                    {{ form.DELETE }}
+                                    Remove this document
+                                </label>
+                            </div>
+                        {% endif %}
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+            <template id="document-empty-form">
+                <div class="formset-row">
+
+                    {% for hidden in document_formset.empty_form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+
+                    <div class="form-grid">
+                        {% for field in document_formset.empty_form.visible_fields %}
+                            {% if field.name != 'DELETE' %}
+                                <div class="form-group">
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                    </label>
+                                    {{ field }}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% if document_formset.can_delete %}
+                        <div class="delete-control">
+                            <label>
+                                {{ document_formset.empty_form.DELETE }}
+                                Remove this document
+                            </label>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </template>
+
+            <button type="button"
+                    class="add-button"
+                    data-add-formset="document">
+                + Add Another Document
+            </button>
+
+        </section>
+
+
+        <!-- SECTION 6: AUTHORISED PICKUP -->
+        <section class="form-section">
+
+            <div class="section-heading">
+                <span class="section-number">06</span>
+
+                <div>
+                    <h2>Authorised Pickup Contacts</h2>
+                    <p>People permitted to pick up the student from school.</p>
+                </div>
+            </div>
+
+            {{ pickup_formset.management_form }}
+
+            {% if pickup_formset.non_form_errors %}
+                <div class="error-box">
+                    {{ pickup_formset.non_form_errors }}
+                </div>
+            {% endif %}
+
+            <div class="formset-container"
+                 data-formset="pickup">
+
+                {% for form in pickup_formset %}
+                    <div class="formset-row">
+
+                        {% for hidden in form.hidden_fields %}
+                            {{ hidden }}
+                        {% endfor %}
+
+                        <div class="form-grid">
+                            {% for field in form.visible_fields %}
+                                {% if field.name != 'DELETE' %}
+                                    <div class="form-group">
+                                        <label for="{{ field.id_for_label }}">
+                                            {{ field.label }}
+                                        </label>
+
+                                        {{ field }}
+
+                                        {% for error in field.errors %}
+                                            <span class="field-error">{{ error }}</span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+
+                        {% if pickup_formset.can_delete %}
+                            <div class="delete-control">
+                                <label>
+                                    {{ form.DELETE }}
+                                    Remove this contact
+                                </label>
+                            </div>
+                        {% endif %}
+
+                    </div>
+                {% endfor %}
+
+            </div>
+
+            <template id="pickup-empty-form">
+                <div class="formset-row">
+
+                    {% for hidden in pickup_formset.empty_form.hidden_fields %}
+                        {{ hidden }}
+                    {% endfor %}
+
+                    <div class="form-grid">
+                        {% for field in pickup_formset.empty_form.visible_fields %}
+                            {% if field.name != 'DELETE' %}
+                                <div class="form-group">
+                                    <label for="{{ field.id_for_label }}">
+                                        {{ field.label }}
+                                    </label>
+                                    {{ field }}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    {% if pickup_formset.can_delete %}
+                        <div class="delete-control">
+                            <label>
+                                {{ pickup_formset.empty_form.DELETE }}
+                                Remove this contact
+                            </label>
+                        </div>
+                    {% endif %}
+
+                </div>
+            </template>
+
+            <button type="button"
+                    class="add-button"
+                    data-add-formset="pickup">
+                + Add Another Pickup Contact
+            </button>
+
+        </section>
+
+
+        <!-- FORM SUBMISSION -->
+        <div class="submit-container">
+
+            <p>
+                Please review all the information before submitting
+                this student's admission details.
+            </p>
+
+            <button type="submit" class="submit-button">
+                Register Student
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<!-- FORMSET JAVASCRIPT -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const formsets = {
+        guardian: 'guardian-empty-form',
+        academic: 'academic-empty-form',
+        document: 'document-empty-form',
+        pickup: 'pickup-empty-form'
+    };
+
+    document.querySelectorAll('[data-add-formset]').forEach(button => {
+
+        button.addEventListener('click', function () {
+
+            const name = this.dataset.addFormset;
+            const template = document.getElementById(formsets[name]);
+            const container = document.querySelector(
+                `[data-formset="${name}"]`
+            );
+
+            const totalForms = document.querySelector(
+                `[name="${name}-TOTAL_FORMS"]`
+            );
+
+            const index = Number(totalForms.value);
+
+            const html = template.innerHTML.replace(
+                /__prefix__/g,
+                index
+            );
+
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html.trim();
+
+            container.appendChild(wrapper.firstElementChild);
+
+            totalForms.value = index + 1;
+
+        });
+
+    });
+
+    // Mark a form for deletion instead of removing it from the DOM.
+    document.addEventListener('change', function (event) {
+
+        if (event.target.name && event.target.name.endsWith('-DELETE')) {
+
+            const row = event.target.closest('.formset-row');
+
+            if (row) {
+                row.classList.toggle(
+                    'marked-for-deletion',
+                    event.target.checked
+                );
+            }
+
+        }
+
+    });
+
+});
+</script>
 
 </body>
 </html>
-```

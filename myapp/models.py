@@ -40,7 +40,7 @@ def _validate_user_school(user, school_id, field="user"):
 
 
 class SchoolInfo(models.Model):
-    # Basic information
+  
     school_name = models.CharField(max_length=200, unique=True)
     school_address = models.TextField(blank=True, null=True)
     school_email = models.EmailField(blank=True, null=True)
@@ -48,10 +48,18 @@ class SchoolInfo(models.Model):
     school_motto = models.CharField(max_length=255, blank=True, null=True)
     school_website = models.URLField(blank=True, null=True)
 
-    # School images
+    
     school_logo_url = models.URLField(
         blank=True,
         null=True
+    )
+
+    school_code = models.CharField(
+    max_length=3,
+    unique=True,
+    null=True,
+    blank=True,
+    help_text="A unique three-letter code assigned to this school."
     )
 
     school_logo_public_id = models.CharField(
@@ -92,6 +100,16 @@ class SchoolInfo(models.Model):
         blank=True
     )
 
+    
+    def save(self, *args, **kwargs):
+        if self.school_code:
+            self.school_code = self.school_code.strip().upper()
+
+        if self.school_name:
+            self.school_name = self.school_name.strip()
+            super().save(*args, **kwargs)
+    
+    
     def clean(self):
         if self.school_name:
             self.school_name = self.school_name.strip()
@@ -799,6 +817,30 @@ class Student(models.Model):
     assigned_class = models.ForeignKey(
     SchoolClass, on_delete=models.PROTECT, null=True, blank=True, related_name="students")
     registrationDate = models.DateTimeField(auto_now_add=True)
+    
+    
+    @classmethod
+    def generate_student_id(cls, school):
+        year = timezone.now().year
+        prefix = f"{school.school_code}-{year}-"
+
+        last_student = (
+            cls.objects
+            .filter(
+                school=school,
+                student_id__startswith=prefix
+            )
+            .order_by("-student_id")
+            .first()
+        )
+
+        if last_student:
+            last_number = int(last_student.student_id.split("-")[-1])
+            next_number = last_number + 1
+        else:
+            next_number = 1
+
+        return f"{prefix}{next_number:04d}"
 
     class Meta:
         db_table = "myapp_student"
@@ -807,12 +849,14 @@ class Student(models.Model):
         ]
 
     def clean(self):
+        super().clean()
+
         for field in ("student_id", "firstName", "surname", "middleName", "gender"):
             value = getattr(self, field, None)
+
             if isinstance(value, str):
                 setattr(self, field, value.strip())
-        if not self.student_id:
-            raise ValidationError({"student_id": "Student ID cannot be empty."})
+
         if self.assigned_class_id and self.school_id:
             if self.assigned_class.school_id != self.school_id:
                 raise ValidationError({

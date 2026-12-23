@@ -36,7 +36,7 @@ urlpatterns = [
     path('admin/teachers/delete-list/', views.list_delete_teacher, name='list_delete_teacher'),
     path('admin/teachers/delete/', views.delete_teacher, name='delete_teacher'),
 
-    path('admin/students/new/', views.new_student, name='new_student'),
+    path('/new/student', views.new_student, name='new_student'),
     path('admin/students/details/', views.student_details, name='student_details'),
     path('admin/students/update/', views.update_student, name='update_student'),
     path('admin/students/delete/', views.delete_student, name='delete_student'),
