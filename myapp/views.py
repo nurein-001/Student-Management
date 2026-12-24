@@ -1,5 +1,6 @@
 from datetime import timedelta, date
 import requests
+from django.db.models import Q
 
 import secrets
 import string
@@ -960,24 +961,66 @@ def JSS3(request):
     return render(request, 'JSS3.html', {'tb6':tb6})
 
 
-@admin_required
+@school_admin_password_required
+@school_admin_required
 def list_students(request):
-    names = Student.objects.all().values()
-    return render (request, 'list_students.html', {'names':names})
+    school = request.user.school_admin.school
 
-@admin_required
-def count(request):
-    count1 = Student.objects.filter(assigned_class__name='JSS1').count()
-    count2 = Student.objects.filter(assigned_class__name='JSS2').count()
-    count3 = Student.objects.filter(assigned_class__name='JSS3').count()
-    count4 = Student.objects.filter(assigned_class__name='SS1').count()
-    count5 = Student.objects.filter(assigned_class__name='SS2').count()
-    count6 = Student.objects.filter(assigned_class__name='SS3').count()
+    students = (
+        Student.objects
+        .filter(school=school)
+        .select_related('assigned_class')
+        .order_by('surname', 'firstName')
+    )
 
-    return render(request, 'count.html', {
-        'count1': count1,'count2': count2,'count3': count3,'count4': count4,'count5': count5,'count6': count6
+    search_query = request.GET.get('search', '').strip()
+    class_filter = request.GET.get('class', '').strip()
+
+    if search_query:
+        students = students.filter(
+            Q(firstName__icontains=search_query) |
+            Q(surname__icontains=search_query) |
+            Q(middleName__icontains=search_query) |
+            Q(student_id__icontains=search_query) |
+            Q(email__icontains=search_query)
+        )
+
+    if class_filter:
+        students = students.filter(
+            assigned_class__id=class_filter
+        )
+
+    classes = SchoolClass.objects.filter(school=school)
+
+    return render(request, 'list_students.html', {
+        'students': students,
+        'classes': classes,
+        'search_query': search_query,
+        'class_filter': class_filter,
+        'school': school,
     })
 
+
+
+@school_admin_password_required
+@school_admin_required
+def count(request):
+    school = request.user.school_admin.school
+
+    counts = {}
+
+    class_names = ['JSS1', 'JSS2', 'JSS3', 'SS1', 'SS2', 'SS3']
+
+    for class_name in class_names:
+        counts[class_name] = Student.objects.filter(
+            school=school,
+            assigned_class__name=class_name
+        ).count()
+
+    return render(request, 'count.html', {
+        'counts': counts,
+        'school': school,
+    })
 
 
 
@@ -2780,21 +2823,21 @@ def school_admin_add_class(request):
 
 
 
-@school_admin_password_required
-@school_admin_required
-def school_admin_list_students(request):
-    school = request.user.school_admin.school
+# @school_admin_password_required
+# @school_admin_required
+# def school_admin_list_students(request):
+#     school = request.user.school_admin.school
 
-    students = Student.objects.filter(
-        school=school
-    ).select_related(
-        'assigned_class'
-    ).order_by('surname', 'firstName')
+#     students = Student.objects.filter(
+#         school=school
+#     ).select_related(
+#         'assigned_class'
+#     ).order_by('surname', 'firstName')
 
-    return render(request, 'school_admin_list_students.html', {
-        'students': students,
-        'school': school
-    })
+#     return render(request, 'school_admin_list_students.html', {
+#         'students': students,
+#         'school': school
+#     })
 
 
 

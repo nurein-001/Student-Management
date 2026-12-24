@@ -125,10 +125,11 @@ urlpatterns = [
     path('school-admin/dashboard/', views.school_admin_dashboard, name='school_admin_dashboard'),
 
     # Students
-    path('school-admin/students/add/', views.school_admin_add_student, name='school_admin_add_student'),
-    path('school-admin/students/', views.school_admin_list_students, name='school_admin_list_students'),
+    path('school-admin/students/', views.list_students, name='list_students'),
+    path('school-admin/students/add/', views.new_student, name='new_student'),
     path('school-admin/students/<int:student_id>/update/', views.school_admin_update_student, name='school_admin_update_student'),
     path('school-admin/students/<int:student_id>/delete/', views.school_admin_delete_student, name='school_admin_delete_student'),
+
 
     # Teachers
     path('school-admin/teachers/add/', views.school_admin_add_teacher, name='school_admin_add_teacher'),
